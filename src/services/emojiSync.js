@@ -63,6 +63,15 @@ function restartProcess() {
     process.stdout.write(`\n${TAG} ${col.cyan}  ↻ Restarting bot to apply new emoji IDs...${col.reset}\n`);
     process.stdout.write(`${LINE}\n\n`);
 
+    // Managed hosts (Render, Railway, Heroku…) recycle the service when the main
+    // process exits, and a detached copy would fight it for PORT and the gateway,
+    // so hand the restart to the platform instead of spawning a second bot.
+    if (process.env.RENDER || process.env.PORT) {
+        process.stdout.write(`${TAG} ${col.gray}  Managed host detected — exiting so it can restart the bot${col.reset}\n`);
+        setTimeout(() => process.exit(0), 300);
+        return;
+    }
+
     const child = spawn(process.execPath, [process.argv[1]], {
         detached: true,
         stdio:    'inherit',
