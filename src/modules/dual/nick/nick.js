@@ -84,8 +84,10 @@ module.exports = {
             if (target.id === guild.ownerId) return "I cannot change the server owner's nickname.";
             if (target.roles.highest.position >= executor.roles.highest.position && executor.id !== guild.ownerId)
                 return 'You cannot change the nickname of someone with an equal or higher role than yours.';
-            if (target.roles.highest.position >= me.roles.highest.position)
+            if (target.roles.highest.position >= me.roles.highest.position) {
+                console.error('[nick] blocked: bot top role', me.roles.highest.name, me.roles.highest.position, 'vs target top role', target.roles.highest.name, target.roles.highest.position);
                 return 'I cannot change the nickname of someone with an equal or higher role than mine. Move my role above theirs in Server Settings → Roles.';
+            }
             return null;
         };
 
