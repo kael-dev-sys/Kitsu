@@ -2,6 +2,7 @@
 
 const { MessageFlags } = require('discord.js');
 const statusView = require('../../../services/statusView');
+const statusLive = require('../../../services/statusLive');
 
 const V2 = MessageFlags.IsComponentsV2;
 
@@ -19,7 +20,9 @@ module.exports = {
     // No target, or "bot", shows the bot's own status panel.
     if (!raw || /^(bot|kitsu)$/i.test(raw)) {
       const card = await statusView.bot(client, guild);
-      return message.reply({ components: [card], flags: V2, allowedMentions: { parse: [] } });
+      const sent = await message.reply({ components: [card], flags: V2, allowedMentions: { parse: [] } });
+      statusLive.track(client, sent, () => statusView.bot(client, guild));
+      return sent;
     }
 
     let user = null;
@@ -52,10 +55,15 @@ module.exports = {
 
     const member = guild ? await guild.members.fetch(user.id).catch(() => null) : null;
     const card = await statusView.user(client, guild, user, member);
-    return message.reply({
+    const sent = await message.reply({
       components: [card],
       flags: V2,
       allowedMentions: { parse: [] },
     });
+    statusLive.track(client, sent, async () => {
+      const fresh = guild ? await guild.members.fetch(user.id).catch(() => null) : null;
+      return statusView.user(client, guild, user, fresh);
+    });
+    return sent;
   },
 };

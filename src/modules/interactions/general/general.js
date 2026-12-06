@@ -18,6 +18,7 @@ const {
 } = require('discord.js');
 const emojis = require('../../../services/emojiMap');
 const statusView = require('../../../services/statusView');
+const statusLive = require('../../../services/statusLive');
 const crypto = require('crypto');
 
 let snipeData = new Map(); 
@@ -149,18 +150,24 @@ module.exports = {
 
     const user = interaction.options.getUser('user');
     if (!user) {
-      return interaction.editReply({
+      const sent = await interaction.editReply({
         components: [await statusView.bot(interaction.client, interaction.guild)],
         flags: MessageFlags.IsComponentsV2,
         allowedMentions: { parse: [] },
       });
+      statusLive.track(interaction.client, sent, () => statusView.bot(interaction.client, interaction.guild));
+      return;
     }
 
     const member = interaction.guild ? await interaction.guild.members.fetch(user.id).catch(() => null) : null;
-    await interaction.editReply({
+    const sent = await interaction.editReply({
       components: [await statusView.user(interaction.client, interaction.guild, user, member)],
       flags: MessageFlags.IsComponentsV2,
       allowedMentions: { parse: [] },
+    });
+    statusLive.track(interaction.client, sent, async () => {
+      const fresh = interaction.guild ? await interaction.guild.members.fetch(user.id).catch(() => null) : null;
+      return statusView.user(interaction.client, interaction.guild, user, fresh);
     });
   },
 
