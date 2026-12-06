@@ -26,7 +26,7 @@ const registry = {
   general: {
     title: 'General Commands',
     commands: [
-      { name: 'status',           description: 'Check the bot\'s current status' },
+      { name: 'status [user]',    description: 'Bot status and 24h schedule, or a user\'s status with a 24h timeline' },
       { name: 'avatar [user]',    description: 'View a user\'s avatar (alias: av)' },
       { name: 'banner [user]',    description: 'View a user\'s banner' },
       { name: 'profile [user]',   description: 'Your profile card (also: card)' },
