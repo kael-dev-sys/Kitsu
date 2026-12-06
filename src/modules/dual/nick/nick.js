@@ -77,7 +77,7 @@ module.exports = {
             return null;
         };
 
-        const guardTarget = (target) => {
+        const guardTarget = (target, token) => {
             if (!target) return `Could not find that member (got: ${String(token || '').slice(0, 40)}). Use a mention or user ID, and make sure they are in this server.`;
             if (target.id === guild.ownerId) return "I cannot change the server owner's nickname.";
             if (target.roles.highest.position >= executor.roles.highest.position && executor.id !== guild.ownerId)
@@ -93,7 +93,7 @@ module.exports = {
         if (!sub || /^<@!?/.test(args[0] || '') || /^\\d{15,22}$/.test(args[0] || '')) {
             if (/^<@!?/.test(args[0] || '') || /^\\d{15,22}$/.test(args[0] || '')) {
                 const target = await parseMember(args[0]);
-                const err = guardTarget(target);
+                const err = guardTarget(target, args[0]);
                 if (err) return reply(ui.fail(err), true);
                 const newNick = args.slice(1).join(' ').trim() || null;
                 try {
@@ -110,7 +110,7 @@ module.exports = {
         switch (sub) {
             case 'set': {
                 const target = await parseMember(args[1]);
-                const err = guardTarget(target);
+                const err = guardTarget(target, args[1]);
                 if (err) return reply(ui.fail(err), true);
                 const newNick = args.slice(2).join(' ').trim() || null;
                 if (!newNick) return reply(usageCard(), true);
@@ -123,7 +123,7 @@ module.exports = {
             }
             case 'reset': {
                 const target = await parseMember(args[1]);
-                const err = guardTarget(target);
+                const err = guardTarget(target, args[1]);
                 if (err) return reply(ui.fail(err), true);
                 try {
                     await target.setNickname(null, `Nickname reset by ${author.tag}`);
@@ -134,7 +134,7 @@ module.exports = {
             }
             case 'lock': {
                 const target = await parseMember(args[1]);
-                const err = guardTarget(target);
+                const err = guardTarget(target, args[1]);
                 if (err) return reply(ui.fail(err), true);
                 const lockedNick = args.slice(2).join(' ').trim() || target.displayName;
                 try {
@@ -147,7 +147,7 @@ module.exports = {
             }
             case 'unlock': {
                 const target = await parseMember(args[1]);
-                const err = guardTarget(target);
+                const err = guardTarget(target, args[1]);
                 if (err) return reply(ui.fail(err), true);
                 nickLock.unlock(guild.id, target.id);
                 return reply(ui.success(`Nickname for ${target} unlocked.`));
