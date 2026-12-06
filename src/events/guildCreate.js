@@ -14,6 +14,7 @@ const {
 } = require('discord.js');
 const config = require('../settings');
 const botLogger = require('../services/botLogger');
+const emojis = require('../services/emojiMap');
 
 module.exports = {
     name: 'guildCreate',
@@ -36,7 +37,7 @@ module.exports = {
             const header = new SectionBuilder()
                 .addTextDisplayComponents(
                     new TextDisplayBuilder().setContent(
-                        `## Welcome aboard\n` +
+                        `## ${emojis.verified} Welcome aboard\n` +
                         `**${botName}** just joined **${guild.name}**.\n` +
                         `-# Sent to you because you own this server`
                     )
@@ -53,14 +54,21 @@ module.exports = {
                 )
                 .addTextDisplayComponents(
                     new TextDisplayBuilder().setContent(
-                        `**Quick start**\n` +
+                        `${emojis.success} **Thank you for choosing ${botName}!**\n` +
+                        `I've been successfully added to **${guild.name}** ${emojis.verified}\n` +
+                        `${emojis.info} Use the help command to explore my commands and features — \`${prefix}help\` or \`/help\`.`
+                    )
+                )
+                .addTextDisplayComponents(
+                    new TextDisplayBuilder().setContent(
+                        `**${emojis.help_prefix} Quick start**\n` +
                         `• Run \`/help\` or \`${prefix}help\` to browse every module\n` +
                         `• Not seeing a reply? Check that I can view and send messages in that channel`
                     )
                 )
                 .addTextDisplayComponents(
                     new TextDisplayBuilder().setContent(
-                        `**Need a hand?**\n` +
+                        `**${emojis.info} Need a hand?**\n` +
                         `Our support team is a click away, just hit the button below.`
                     )
                 );
@@ -88,7 +96,7 @@ module.exports = {
                 .addActionRowComponents(new ActionRowBuilder().addComponents(...buttons))
                 .addTextDisplayComponents(
                     new TextDisplayBuilder().setContent(
-                        `-# ${guild.memberCount} members · thanks for trusting ${botName}`
+                        `-# ${emojis.verified} ${guild.memberCount} members · thanks for trusting ${botName}`
                     )
                 );
 
