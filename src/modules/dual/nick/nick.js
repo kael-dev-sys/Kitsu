@@ -56,8 +56,25 @@ module.exports = {
 
         const parseMember = async (token) => {
             const m = String(token || '').match(/^<@!?(\\d+)>$/) || String(token || '').match(/^(\\d{15,22})$/);
-            if (!m) return null;
-            return guild.members.fetch(m[1]).catch(() => null);
+            if (m) {
+                const id = m[1];
+                const cached = guild.members.cache.get(id);
+                if (cached) return cached;
+                try { return await guild.members.fetch(id); } catch (_) {}
+            }
+            const q = String(token || '').replace(/^@/, '').trim().toLowerCase();
+            if (q) {
+                const byCache = guild.members.cache.find(mem =>
+                    mem.user?.username?.toLowerCase() === q ||
+                    mem.displayName?.toLowerCase() === q ||
+                    mem.user?.tag?.toLowerCase() === q);
+                if (byCache) return byCache;
+                try {
+                    const found = await guild.members.search({ query: token, limit: 5 }).catch(() => null);
+                    if (found?.size) return found.first();
+                } catch (_) {}
+            }
+            return null;
         };
 
         const guardTarget = (target) => {
