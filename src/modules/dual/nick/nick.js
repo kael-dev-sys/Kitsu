@@ -83,7 +83,7 @@ module.exports = {
             if (target.roles.highest.position >= executor.roles.highest.position && executor.id !== guild.ownerId)
                 return 'You cannot change the nickname of someone with an equal or higher role than yours.';
             if (target.roles.highest.position >= guild.members.me.roles.highest.position)
-                return 'I cannot change the nickname of someone with an equal or higher role than mine.';
+                return 'I cannot change the nickname of someone with an equal or higher role than mine. Move my role above theirs in Server Settings → Roles.';
             return null;
         };
 
