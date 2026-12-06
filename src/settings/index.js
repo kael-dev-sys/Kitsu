@@ -66,7 +66,7 @@ module.exports = {
     STATUS: {
         status: env('STATUS', 'online'), // online / idle / dnd / invisible
         // One fixed custom activity (no streaming, no rotation). Token: {prefix}
-        text: env('ACTIVITY_TEXT', 'kitsu 🐾'),
+        text: env('ACTIVITY_TEXT', 'kitsu'),
     },
 
     SUPPORT_SERVER: env('SUPPORT_SERVER', 'https://discord.gg/QNKHnnQFPc'),

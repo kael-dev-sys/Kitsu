@@ -1,6 +1,6 @@
 // Developed by Cosmin
 // kitsu — the bot's universal name style.
-// Every server shows my name in Cherry Bomb with a pink → lavender gradient (the colours of my avatar).
+// Every server shows my name in Cherry Bomb, in plain white.
 // Premium servers can change it with /customize. Servers that never chose one get this default, applied once:
 // the style is saved in bot_customization, so it is not patched again on the next start.
 
@@ -8,10 +8,21 @@ const { REST, Routes } = require('discord.js');
 const config = require('../settings');
 
 const FONT_CHERRY_BOMB = 3;
-const EFFECT_GRADIENT = 2;
+const EFFECT_SOLID = 1;
+const EFFECT_GRADIENT = 2;   // only used to recognise the previous default below
 
-/** Pink → lavender, taken from the avatar and the "kitsu" wordmark. */
-const DEFAULT_STYLE = Object.freeze({ font: FONT_CHERRY_BOMB, effect: EFFECT_GRADIENT, colors: [0xF6A8CC, 0xC9B7F4] });
+const WHITE = 0xFFFFFF;
+
+/** Solid white name. */
+const DEFAULT_STYLE = Object.freeze({ font: FONT_CHERRY_BOMB, effect: EFFECT_SOLID, colors: [WHITE] });
+
+/** The old pink → lavender gradient. A server still on it has never picked a style of its own. */
+const LEGACY_DEFAULT = Object.freeze({ effect: EFFECT_GRADIENT, colors: [0xF6A8CC, 0xC9B7F4] });
+
+const isLegacyDefault = (s) =>
+  !!s && s.effect === LEGACY_DEFAULT.effect && Array.isArray(s.colors) &&
+  s.colors.length === LEGACY_DEFAULT.colors.length &&
+  s.colors.every((c, i) => c === LEGACY_DEFAULT.colors[i]);
 
 const fresh = () => ({ font: DEFAULT_STYLE.font, effect: DEFAULT_STYLE.effect, colors: [...DEFAULT_STYLE.colors] });
 
@@ -30,7 +41,7 @@ async function patch(client, guildId, style) {
 async function ensureDefault(client, guildId) {
   const { BotCustomization } = require('../database/schemas');
   const cust = await BotCustomization.read(guildId);
-  if (cust.nameStyle) return false;
+  if (cust.nameStyle && !isLegacyDefault(cust.nameStyle)) return false;
   await patch(client, guildId, DEFAULT_STYLE);
   await BotCustomization.write(guildId, { nameStyle: fresh() });
   return true;
