@@ -38,16 +38,16 @@ module.exports = {
             args = String(input).trim().split(/\s+/).filter(Boolean);
         }
 
+        const reply = (components, ephemeral = false) =>
+            ui.send(message, components, { ephemeral, extra: { allowedMentions: { users: [] } } });
+
         const guild = message.guild;
+        if (!guild) return reply(ui.fail('This command can only be used inside a server.'), true);
+
         const executor = message.member;
         const author = message.user ?? message.author;
         // fetch the bot's own member so role hierarchy/permissions reflect the current state
         const me = await guild.members.fetch(guild.client.user.id).catch(() => guild.members.me);
-
-        const reply = (components, ephemeral = false) =>
-            ui.send(message, components, { ephemeral, extra: { allowedMentions: { users: [] } } });
-
-        if (!guild) return reply(ui.fail('This command can only be used inside a server.'), true);
 
         if (!executor?.permissions?.has?.(PermissionFlagsBits.ManageNicknames)) {
             return reply(ui.fail('You need the **Manage Nicknames** permission to use this command.'), true);
@@ -56,8 +56,13 @@ module.exports = {
             return reply(ui.fail('I need the **Manage Nicknames** permission to change nicknames.'), true);
         }
 
+        // A mention/<@id> or a raw user id. The id check used to be double-escaped
+        // (\\d), so mentions never matched and every target looked "not in server".
+        const isMemberToken = (token) =>
+            /^<@!?\d+>$/.test(String(token || '')) || /^\d{15,22}$/.test(String(token || ''));
+
         const parseMember = async (token) => {
-            const m = String(token || '').match(/^<@!?(\\d+)>$/) || String(token || '').match(/^(\\d{15,22})$/);
+            const m = String(token || '').match(/^<@!?(\d+)>$/) || String(token || '').match(/^(\d{15,22})$/);
             if (m) {
                 const id = m[1];
                 const cached = guild.members.cache.get(id);
@@ -72,7 +77,7 @@ module.exports = {
                     mem.user?.tag?.toLowerCase() === q);
                 if (byCache) return byCache;
                 try {
-                    const found = await guild.members.search({ query: token, limit: 5 }).catch(() => null);
+                    const found = await guild.members.search({ query: q, limit: 5 }).catch(() => null);
                     if (found?.size) return found.first();
                 } catch (_) {}
             }
@@ -94,8 +99,8 @@ module.exports = {
         const sub = (args[0] || '').toLowerCase();
 
         // backward compat: nick @user [nickname]
-        if (!sub || /^<@!?/.test(args[0] || '') || /^\\d{15,22}$/.test(args[0] || '')) {
-            if (/^<@!?/.test(args[0] || '') || /^\\d{15,22}$/.test(args[0] || '')) {
+        if (!sub || isMemberToken(args[0])) {
+            if (isMemberToken(args[0])) {
                 const target = await parseMember(args[0]);
                 const err = guardTarget(target, args[0]);
                 if (err) return reply(ui.fail(err), true);
