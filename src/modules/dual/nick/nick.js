@@ -2,18 +2,22 @@
 
 const {
     SlashCommandBuilder,
-    ContainerBuilder,
-    TextDisplayBuilder,
-    SeparatorBuilder,
-    SeparatorSpacingSize,
     MessageFlags,
     PermissionFlagsBits,
-    ChannelType,
 } = require('discord.js');
-const emojis = require('../../../services/emojiMap');
+const ui = require('../../../services/ui');
 const nickLock = require('../../../services/nickLock');
 
-const USAGE = '### Nickname Error\nUse `nick set @user <nickname>`, `nick reset @user`, `nick lock @user [nickname]`, `nick unlock @user`, `nick view [@user]`, or `nick channel setup`.';
+const USAGE_LINES = [
+    '`nick set @user <nickname>` · `nick reset @user`',
+    '`nick lock @user [nickname]` · `nick unlock @user`',
+    '`nick view [@user]` · `nick channel setup`',
+    '`nick @user [nickname]` (shorthand set/remove)',
+];
+
+function usageCard() {
+    return ui.card({ title: 'Nickname Management', lines: USAGE_LINES });
+}
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -38,31 +42,20 @@ module.exports = {
         const executor = message.member;
         const author = message.user ?? message.author;
 
-        function reply(container, ephemeral = false) {
-            const opts = { components: [container], flags: ephemeral ? MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral : MessageFlags.IsComponentsV2, allowedMentions: { users: [] } };
-            if (isSlash) return message.reply(opts);
-            return message.reply(opts);
-        }
-        function errorMsg(text) {
-            return new ContainerBuilder().setAccentColor(0xED4245)
-                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`${emojis.error} ${text}`));
-        }
-        function okMsg(text) {
-            return new ContainerBuilder().setAccentColor(0x2B2D31)
-                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`${emojis.success} ${text}`));
-        }
+        const reply = (components, ephemeral = false) =>
+            ui.send(message, components, { ephemeral, extra: { allowedMentions: { users: [] } } });
 
-        if (!guild) return reply(errorMsg('This command can only be used inside a server.'), true);
+        if (!guild) return reply(ui.fail('This command can only be used inside a server.'), true);
 
         if (!executor?.permissions?.has?.(PermissionFlagsBits.ManageNicknames)) {
-            return reply(errorMsg('You need the **Manage Nicknames** permission to use this command.'), true);
+            return reply(ui.fail('You need the **Manage Nicknames** permission to use this command.'), true);
         }
         if (!guild.members.me?.permissions?.has?.(PermissionFlagsBits.ManageNicknames)) {
-            return reply(errorMsg('I need the **Manage Nicknames** permission to change nicknames.'), true);
+            return reply(ui.fail('I need the **Manage Nicknames** permission to change nicknames.'), true);
         }
 
         const parseMember = async (token) => {
-            const m = String(token || '').match(/^<@!?(\d+)>$/) || String(token || '').match(/^(\d{15,22})$/);
+            const m = String(token || '').match(/^<@!?(\\d+)>$/) || String(token || '').match(/^(\\d{15,22})$/);
             if (!m) return null;
             return guild.members.fetch(m[1]).catch(() => null);
         };
@@ -80,81 +73,80 @@ module.exports = {
         const sub = (args[0] || '').toLowerCase();
 
         // backward compat: nick @user [nickname]
-        if (!sub || /^<@!?/.test(args[0] || '') || /^\d{15,22}$/.test(args[0] || '')) {
-            if (/^<@!?/.test(args[0] || '') || /^\d{15,22}$/.test(args[0] || '')) {
+        if (!sub || /^<@!?/.test(args[0] || '') || /^\\d{15,22}$/.test(args[0] || '')) {
+            if (/^<@!?/.test(args[0] || '') || /^\\d{15,22}$/.test(args[0] || '')) {
                 const target = await parseMember(args[0]);
                 const err = guardTarget(target);
-                if (err) return reply(errorMsg(err), true);
+                if (err) return reply(ui.fail(err), true);
                 const newNick = args.slice(1).join(' ').trim() || null;
                 try {
                     await target.setNickname(newNick, `Nickname changed by ${author.tag}`);
                     const action = newNick ? `set to **${newNick}**` : 'removed';
-                    return reply(okMsg(`Nickname for ${target} has been ${action}.`));
+                    return reply(ui.success(`Nickname for ${target} has been ${action}.`));
                 } catch (e) {
-                    return reply(errorMsg('Failed to change the nickname. Make sure I have the required permissions.'), true);
+                    return reply(ui.fail('Failed to change the nickname. Make sure I have the required permissions.'), true);
                 }
             }
-            return reply(errorMsg(USAGE), true);
+            return reply(usageCard(), true);
         }
 
         switch (sub) {
             case 'set': {
                 const target = await parseMember(args[1]);
                 const err = guardTarget(target);
-                if (err) return reply(errorMsg(err), true);
+                if (err) return reply(ui.fail(err), true);
                 const newNick = args.slice(2).join(' ').trim() || null;
-                if (!newNick) return reply(errorMsg(USAGE), true);
+                if (!newNick) return reply(usageCard(), true);
                 try {
                     await target.setNickname(newNick, `Nickname set by ${author.tag}`);
-                    return reply(okMsg(`Nickname for ${target} set to **${newNick}**.`));
+                    return reply(ui.success(`Nickname for ${target} set to **${newNick}**.`));
                 } catch (e) {
-                    return reply(errorMsg('Failed to change the nickname.'), true);
+                    return reply(ui.fail('Failed to change the nickname.'), true);
                 }
             }
             case 'reset': {
                 const target = await parseMember(args[1]);
                 const err = guardTarget(target);
-                if (err) return reply(errorMsg(err), true);
+                if (err) return reply(ui.fail(err), true);
                 try {
                     await target.setNickname(null, `Nickname reset by ${author.tag}`);
-                    return reply(okMsg(`Nickname for ${target} reset.`));
+                    return reply(ui.success(`Nickname for ${target} reset.`));
                 } catch (e) {
-                    return reply(errorMsg('Failed to reset the nickname.'), true);
+                    return reply(ui.fail('Failed to reset the nickname.'), true);
                 }
             }
             case 'lock': {
                 const target = await parseMember(args[1]);
                 const err = guardTarget(target);
-                if (err) return reply(errorMsg(err), true);
+                if (err) return reply(ui.fail(err), true);
                 const lockedNick = args.slice(2).join(' ').trim() || target.displayName;
                 try {
                     await target.setNickname(lockedNick, `Nickname locked by ${author.tag}`);
                     nickLock.lock(guild.id, target.id, lockedNick);
-                    return reply(okMsg(`Nickname for ${target} locked to **${lockedNick}**.`));
+                    return reply(ui.success(`Nickname for ${target} locked to **${lockedNick}**.`));
                 } catch (e) {
-                    return reply(errorMsg('Failed to lock the nickname.'), true);
+                    return reply(ui.fail('Failed to lock the nickname.'), true);
                 }
             }
             case 'unlock': {
                 const target = await parseMember(args[1]);
                 const err = guardTarget(target);
-                if (err) return reply(errorMsg(err), true);
+                if (err) return reply(ui.fail(err), true);
                 nickLock.unlock(guild.id, target.id);
-                return reply(okMsg(`Nickname for ${target} unlocked.`));
+                return reply(ui.success(`Nickname for ${target} unlocked.`));
             }
             case 'view': {
                 const target = args[1] ? await parseMember(args[1]) : executor;
-                if (!target) return reply(errorMsg('Could not find that member.'), true);
+                if (!target) return reply(ui.fail('Could not find that member.'), true);
                 const locked = nickLock.isLocked(guild.id, target.id) ? ` (locked: **${nickLock.lockedNick(guild.id, target.id)}**)` : '';
-                return reply(okMsg(`**${target.displayName}**${locked}`));
+                return reply(ui.success(`**${target.displayName}**${locked}`));
             }
             case 'channel': {
-                if ((args[1] || '').toLowerCase() !== 'setup') return reply(errorMsg(USAGE), true);
-                // simple: ensure a channel named nick-requests? Just report.
-                return reply(okMsg('Nickname channel setup is not automated yet; create a channel and point the bot to it in settings.'), true);
+                if ((args[1] || '').toLowerCase() !== 'setup') return reply(usageCard(), true);
+                return reply(ui.success('Nickname channel setup is not automated yet; create a channel and point the bot to it in settings.'), true);
             }
             default:
-                return reply(errorMsg(USAGE), true);
+                return reply(usageCard(), true);
         }
     },
 };
