@@ -41,6 +41,8 @@ module.exports = {
         const guild = message.guild;
         const executor = message.member;
         const author = message.user ?? message.author;
+        // fetch the bot's own member so role hierarchy/permissions reflect the current state
+        const me = await guild.members.fetch(guild.client.user.id).catch(() => guild.members.me);
 
         const reply = (components, ephemeral = false) =>
             ui.send(message, components, { ephemeral, extra: { allowedMentions: { users: [] } } });
@@ -50,7 +52,7 @@ module.exports = {
         if (!executor?.permissions?.has?.(PermissionFlagsBits.ManageNicknames)) {
             return reply(ui.fail('You need the **Manage Nicknames** permission to use this command.'), true);
         }
-        if (!guild.members.me?.permissions?.has?.(PermissionFlagsBits.ManageNicknames)) {
+        if (!me?.permissions?.has?.(PermissionFlagsBits.ManageNicknames)) {
             return reply(ui.fail('I need the **Manage Nicknames** permission to change nicknames.'), true);
         }
 
@@ -82,7 +84,7 @@ module.exports = {
             if (target.id === guild.ownerId) return "I cannot change the server owner's nickname.";
             if (target.roles.highest.position >= executor.roles.highest.position && executor.id !== guild.ownerId)
                 return 'You cannot change the nickname of someone with an equal or higher role than yours.';
-            if (target.roles.highest.position >= guild.members.me.roles.highest.position)
+            if (target.roles.highest.position >= me.roles.highest.position)
                 return 'I cannot change the nickname of someone with an equal or higher role than mine. Move my role above theirs in Server Settings → Roles.';
             return null;
         };
