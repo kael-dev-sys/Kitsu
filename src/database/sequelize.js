@@ -31,6 +31,9 @@ const sequelize = new Sequelize(DATABASE_URL, {
             /SequelizeConnectionTimedOutError/,
             /ECONNRESET/,
             /ECONNREFUSED/,
+            /EMAXCONNSESSION/,
+            /too many clients/,
+            /remaining connection slots/,
         ],
     }
 });

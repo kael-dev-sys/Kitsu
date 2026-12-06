@@ -59,7 +59,7 @@ Common options:
 | `HELP_BANNER` | Image link shown at the top of the help menu |
 | `LAVALINK_HOSTS`, `LAVALINK_PORTS`, `LAVALINK_PASSWORDS`, `LAVALINK_SECURES` | Lavalink nodes, leave the host empty to run without music |
 | `MUSIC_DEFAULT_PLATFORM` | `spsearch` (needs the LavaSrc plugin) or `ytsearch` |
-| `DATABASE_SSL`, `DB_POOL_MAX` | Database tuning, SSL is detected on its own when empty |
+| `DATABASE_SSL`, `DB_POOL_MAX` | Database tuning. SSL is detected on its own when empty; the pool is 6 connections by default (3 Sequelize + 3 raw). Keep it at 6 or lower on Supabase/Neon session poolers, which count clients per instance. |
 | `AUTOMOD_EXEMPT` | `mods`, `admins` or `none` |
 
 Everything else (AI providers, media tools, social lookups, premium links, log channels) is optional and listed with comments in [.env.example](.env.example).
@@ -67,6 +67,8 @@ Everything else (AI providers, media tools, social lookups, premium links, log c
 ## Database
 
 Any PostgreSQL 13 or newer works. Set `DATABASE_URL` and the tables are created on the first start.
+
+On a pooled host (Supabase, Neon), the pooler limits how many clients one instance may hold. The bot starts with 6 (set `DB_POOL_MAX` to change it), closes both pools on `SIGTERM`, and retries for about a minute when it sees `EMAXCONNSESSION` / "too many clients" during a redeploy. If your host runs more than one instance, use the transaction pooler URL (Supabase port `6543`, Neon `-pooler` host) instead of session mode.
 
 ## Emojis
 

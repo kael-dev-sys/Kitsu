@@ -18,7 +18,8 @@ module.exports = {
 
     // No target, or "bot", shows the bot's own status panel.
     if (!raw || /^(bot|kitsu)$/i.test(raw)) {
-      return message.reply({ components: [statusView.bot(client)], flags: V2, allowedMentions: { parse: [] } });
+      const card = await statusView.bot(client, guild);
+      return message.reply({ components: [card], flags: V2, allowedMentions: { parse: [] } });
     }
 
     let user = null;
@@ -50,8 +51,9 @@ module.exports = {
     }
 
     const member = guild ? await guild.members.fetch(user.id).catch(() => null) : null;
+    const card = await statusView.user(client, guild, user, member);
     return message.reply({
-      components: [statusView.user(client, guild, user, member)],
+      components: [card],
       flags: V2,
       allowedMentions: { parse: [] },
     });

@@ -5,6 +5,9 @@ const { ActivityType } = require('discord.js');
 const ui = require('./ui');
 const status = require('./status');
 const tracker = require('./presenceTracker');
+const netStats = require('./networkStats');
+
+const number = (value) => (Number(value) || 0).toLocaleString('en-US');
 
 const META = {
     online: { emoji: '🟢', label: 'Online' },
@@ -45,12 +48,15 @@ function historyLine(bar, summary, known) {
     return `${bar}\n${summary || 'No status changes'}${tracked}`;
 }
 
-/** The bot's own status, uptime, note, rotation and 24h availability. */
-function bot(client) {
+/** The bot's own status, uptime, network stats, guard coverage and 24h availability. */
+async function bot(client, guild = null) {
     const block = status.current();
     const next = status.next();
     const now = meta(block.status);
     const avatar = client.user.displayAvatarURL({ size: 256 });
+    const net = netStats.collect(client);
+    const guard = await netStats.guardTotals();
+    const here = guild ? await netStats.guardFor(guild.id) : null;
 
     const c = ui.box('base');
     c.addSectionComponents(
@@ -66,6 +72,20 @@ function bot(client) {
         `**Uptime:** \`${duration(client.uptime)}\``,
         `**Ping:** \`${client.ws.ping >= 0 ? `${client.ws.ping} ms` : '—'}\``,
         next ? `**Next switch:** ${meta(next.block.status).label} in \`${until(next.at)}\` (${clock(next.block.start)})` : null,
+    ].filter(Boolean).join('\n')));
+
+    c.addSeparatorComponents(ui.sep());
+    c.addTextDisplayComponents(ui.text([
+        `**Network**`,
+        `\`${number(net.servers)}\` servers · \`${number(net.humans)}\` members protected` +
+            (net.bots ? ` · \`${number(net.bots)}\` bot${net.bots === 1 ? '' : 's'}` : ''),
+        `\`${number(net.online)}\` online · \`${number(net.streaming)}\` streaming · \`${number(net.listening)}\` listening`,
+        guard.available
+            ? `**Guard:** 🛡️ Antinuke \`${number(guard.antinuke)}/${number(net.servers)}\` · Automod \`${number(guard.automod)}/${number(net.servers)}\``
+            : null,
+        here?.available
+            ? `**This server:** ${here.antinuke ? '🛡️ Antinuke on' : 'Antinuke off'} · ${here.automod ? 'Automod on' : 'Automod off'}`
+            : null,
     ].filter(Boolean).join('\n')));
 
     if (status.scheduled && status.blocks.length) {
@@ -93,8 +113,8 @@ function bot(client) {
 }
 
 /** A member's current presence, note, platforms, activities and 24h timeline. */
-function user(client, guild, user, member) {
-    if (user.id === client.user.id) return bot(client);
+async function user(client, guild, user, member) {
+    if (user.id === client.user.id) return bot(client, guild);
 
     const presence = member?.presence;
     const statusNow = presence?.status || 'offline';

@@ -150,7 +150,7 @@ module.exports = {
     const user = interaction.options.getUser('user');
     if (!user) {
       return interaction.editReply({
-        components: [statusView.bot(interaction.client)],
+        components: [await statusView.bot(interaction.client, interaction.guild)],
         flags: MessageFlags.IsComponentsV2,
         allowedMentions: { parse: [] },
       });
@@ -158,7 +158,7 @@ module.exports = {
 
     const member = interaction.guild ? await interaction.guild.members.fetch(user.id).catch(() => null) : null;
     await interaction.editReply({
-      components: [statusView.user(interaction.client, interaction.guild, user, member)],
+      components: [await statusView.user(interaction.client, interaction.guild, user, member)],
       flags: MessageFlags.IsComponentsV2,
       allowedMentions: { parse: [] },
     });

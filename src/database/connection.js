@@ -4,7 +4,10 @@
 // DATABASE_SSL     true | false. Leave empty to decide automatically:
 // hosted databases (Neon, Supabase, …) use SSL; localhost, private IPs and
 // docker service names such as "postgres" do not.
-// DB_POOL_MAX      most connections the bot keeps open (default 10, shared by both pools)
+// DB_POOL_MAX      most connections the bot keeps open (default 6, shared by both pools).
+//                  Hosted poolers (Supabase, Neon) count connections per session and a
+//                  redeploy briefly overlaps two instances, so keep this small.
+//                  Example: for "max clients ... 15", DB_POOL_MAX=6 is safe.
 
 const config = require('../settings/index.js');
 
@@ -25,6 +28,6 @@ function wantsSsl(u = url()) {
 }
 
 const ssl = () => (wantsSsl() ? { require: true, rejectUnauthorized: false } : false);
-const poolMax = () => Math.max(2, Number(process.env.DB_POOL_MAX) || 10);
+const poolMax = () => Math.max(2, Number(process.env.DB_POOL_MAX) || 6);
 
 module.exports = { url, wantsSsl, ssl, poolMax };

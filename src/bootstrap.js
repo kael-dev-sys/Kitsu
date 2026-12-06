@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const config = require('./settings');
+const dbConn = require('./database/connection');
 const { loadSlashCommands, loadPrefixCommands, loadHybridCommands, reloadAllCommands } = require('./services/commandLoader');
 const { colors, printHeader, printLoading, printSuccess, printError, printWarn, printInfo, printSystemReady } = require('./services/consoleLogger');
 const botLogger    = require('./services/botLogger');
@@ -35,6 +36,41 @@ process.on('uncaughtException', (error) => {
   printError(`Uncaught exception: ${error.message}`);
   process.exit(1);
 });
+
+/**
+ * The pooler in front of a hosted Postgres (Supabase, Neon) only allows a fixed
+ * number of session-mode clients. Right after a redeploy the previous instance
+ * may still hold some, so the first connection can be refused. Wait for a free
+ * slot instead of crash-looping the whole bot.
+ */
+async function waitForDatabase() {
+  const { Client } = require('pg');
+  const attempts = 6;
+
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const probe = new Client({
+      connectionString: dbConn.url(),
+      ssl: dbConn.ssl(),
+      connectionTimeoutMillis: 15_000,
+    });
+
+    try {
+      await probe.connect();
+      await probe.end();
+      return;
+    } catch (error) {
+      await probe.end().catch(() => {});
+      const message = String(error?.message || error);
+      const busy = /EMAXCONNSESSION|too many clients|remaining connection slots|max clients|connection limit|ECONNREFUSED|ETIMEDOUT|timeout/i.test(message);
+
+      if (!busy || attempt === attempts - 1) throw error;
+
+      const wait = Math.min(30_000, 2_000 * 2 ** attempt);
+      printWarn(`Database is busy (${message.slice(0, 100)}) — retrying in ${Math.round(wait / 1000)}s`);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
 
 (async () => {
   await runEmojiSync();
@@ -73,6 +109,10 @@ process.on('uncaughtException', (error) => {
   });
 
   branding.attach(client);
+
+  // Several ready-* modules each add one clientReady listener; the default cap
+  // of 10 is too low for them and only produces a MaxListeners warning.
+  client.setMaxListeners(30);
 
   client.commands = new Collection();
 
@@ -169,6 +209,12 @@ process.on('uncaughtException', (error) => {
   }
 
   printLoading('Database connection');
+  try {
+    await waitForDatabase();
+  } catch (error) {
+    printError('Database is unreachable: ' + error.message);
+    process.exit(1);
+  }
   const models = require('./database/schemas');
 
   const dbModules = {
@@ -248,6 +294,7 @@ process.on('uncaughtException', (error) => {
     console.log(`\n${colors.YELLOW}⚠${colors.RESET}  Received ${signal}, shutting down gracefully...`);
     client.destroy();
     try { await models.sequelize.close(); } catch (_) {}
+    try { await require('./database/pg').pool.end(); } catch (_) {}
     process.exit(0);
   }
 
