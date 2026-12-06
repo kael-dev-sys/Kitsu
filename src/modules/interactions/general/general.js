@@ -17,6 +17,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const emojis = require('../../../services/emojiMap');
+const statusView = require('../../../services/statusView');
 const crypto = require('crypto');
 
 let snipeData = new Map(); 
@@ -32,10 +33,10 @@ module.exports = {
     .addSubcommand(subcommand =>
       subcommand
         .setName('status')
-        .setDescription('Shows the status of a user in detail')
+        .setDescription('Shows the bot status, or a user status with a 24h timeline')
         .addUserOption(option =>
           option.setName('user')
-            .setDescription('The user to check status for')
+            .setDescription('Leave empty for the bot status')
             .setRequired(false)
         )
     )
@@ -146,94 +147,20 @@ module.exports = {
   async handleStatus(interaction) {
     await interaction.deferReply();
 
-    const user = interaction.options.getUser('user') || interaction.user;
-    const member = interaction.guild.members.cache.get(user.id);
-
-    const statusEmoji = {
-      'online': 'Online',
-      'idle': 'Idle',
-      'dnd': 'Do Not Disturb',
-      'offline': 'Offline'
-    };
-
-    const container = new ContainerBuilder().setAccentColor(0x2B2D31);
-
-    container.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`**${user.displayName}'s Status**`)
-    );
-    container.addSeparatorComponents(
-      new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true)
-    );
-
-    if (member) {
-      const presence = member.presence;
-      const status = statusEmoji[presence?.status || 'offline'];
-      const avatarUrl = user.displayAvatarURL({ size: 256 });
-
-      let platforms = [];
-      if (presence?.clientStatus) {
-        if (presence.clientStatus.desktop) platforms.push('Desktop');
-        if (presence.clientStatus.mobile) platforms.push('Mobile');
-        if (presence.clientStatus.web) platforms.push('Browser');
-      }
-      const platform = platforms.length > 0 ? platforms.join(', ') : 'None (Offline)';
-
-      let statusContent = `**Status:** ${status}\n**Platform:** ${platform}`;
-
-      const customStatus = presence?.activities.find(a => a.type === 4);
-      if (customStatus) {
-        const emoji = customStatus.emoji ? `${customStatus.emoji} ` : '';
-        const text = customStatus.state || '';
-        if (emoji || text) {
-          statusContent += `\n**Custom Status:** ${emoji}${text}`;
-        }
-      }
-
-      container.addSectionComponents(
-        new SectionBuilder()
-          .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(statusContent)
-          )
-          .setThumbnailAccessory(
-            new ThumbnailBuilder().setURL(avatarUrl)
-          )
-      );
-
-      const activities = presence?.activities.filter(a => a.type !== 4) || [];
-      if (activities.length > 0) {
-        container.addSeparatorComponents(
-          new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true)
-        );
-
-        const activityTexts = activities.map(activity => {
-          if (activity.type === 0) return `Playing ${activity.name}`;
-          if (activity.type === 1) return `Streaming ${activity.name}`;
-          if (activity.type === 2) return `Listening to ${activity.name}`;
-          if (activity.type === 3) return `Watching ${activity.name}`;
-          if (activity.type === 5) return `Competing in ${activity.name}`;
-          return activity.name;
-        }).join('\n');
-
-        container.addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(`**Activity:**\n${activityTexts}`)
-        );
-      }
-    } else {
-      const avatarUrl = user.displayAvatarURL({ size: 256 });
-      container.addSectionComponents(
-        new SectionBuilder()
-          .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(`**Status:** Offline\n**User ID:** ${user.id}`)
-          )
-          .setThumbnailAccessory(
-            new ThumbnailBuilder().setURL(avatarUrl)
-          )
-      );
+    const user = interaction.options.getUser('user');
+    if (!user) {
+      return interaction.editReply({
+        components: [statusView.bot(interaction.client)],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
     }
 
+    const member = interaction.guild ? await interaction.guild.members.fetch(user.id).catch(() => null) : null;
     await interaction.editReply({
-      components: [container],
-      flags: MessageFlags.IsComponentsV2
+      components: [statusView.user(interaction.client, interaction.guild, user, member)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
     });
   },
 

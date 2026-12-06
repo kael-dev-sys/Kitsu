@@ -54,6 +54,7 @@ Common options:
 | Variable | Description |
 |---|---|
 | `PREFIX` | Default prefix, `,` if empty |
+| `STATUS_SCHEDULE`, `STATUS_TIMEZONE` | 24-hour online/idle/dnd rotation with a note per block, and the IANA timezone it uses (`UTC` by default). Set `STATUS_SCHEDULE=off` for one fixed status. |
 | `SUPPORT_SERVER`, `WEBSITE` | Links used by the help and botinfo buttons |
 | `HELP_BANNER` | Image link shown at the top of the help menu |
 | `LAVALINK_HOSTS`, `LAVALINK_PORTS`, `LAVALINK_PASSWORDS`, `LAVALINK_SECURES` | Lavalink nodes, leave the host empty to run without music |

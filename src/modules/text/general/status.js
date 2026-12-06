@@ -1,123 +1,59 @@
 // Developed by Cosmin
 
-const {
-  ContainerBuilder,
-  TextDisplayBuilder,
-  SeparatorBuilder,
-  SeparatorSpacingSize,
-  SectionBuilder,
-  ThumbnailBuilder,
-  MessageFlags,
-} = require('discord.js');
+const { MessageFlags } = require('discord.js');
+const statusView = require('../../../services/statusView');
+
+const V2 = MessageFlags.IsComponentsV2;
 
 module.exports = {
   name: 'status',
-  description: 'Shows the status of a user in detail',
-  usage: 'status [user]',
+  description: 'Shows the bot status, or a user status with a 24h presence timeline',
+  usage: 'status [user|bot]',
   category: 'general',
-  
+
   async execute(message, args) {
-    let user;
-    
-    if (message.mentions.users.size > 0) {
-      user = message.mentions.users.first();
-    } else if (args[0]) {
-      try {
-        user = await message.client.users.fetch(args[0]);
-      } catch {
-        return message.reply('User not found. Please mention a user or provide a valid user ID.');
-      }
-    } else {
-      user = message.author;
+    const client = message.client;
+    const guild = message.guild;
+    const raw = (args[0] || '').trim();
+
+    // No target, or "bot", shows the bot's own status panel.
+    if (!raw || /^(bot|kitsu)$/i.test(raw)) {
+      return message.reply({ components: [statusView.bot(client)], flags: V2, allowedMentions: { parse: [] } });
     }
 
-    const member = message.guild.members.cache.get(user.id);
+    let user = null;
 
-    const statusEmoji = {
-      'online': 'Online',
-      'idle': 'Idle',
-      'dnd': 'Do Not Disturb',
-      'offline': 'Offline'
-    };
-
-    const container = new ContainerBuilder().setAccentColor(0x2B2D31);
-
-    container.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`**${user.displayName}'s Status**`)
-    );
-    container.addSeparatorComponents(
-      new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true)
-    );
-
-    if (member) {
-      const presence = member.presence;
-      const status = statusEmoji[presence?.status || 'offline'];
-      const avatarUrl = user.displayAvatarURL({ size: 256 });
-
-      let platforms = [];
-      if (presence?.clientStatus) {
-        if (presence.clientStatus.desktop) platforms.push('Desktop');
-        if (presence.clientStatus.mobile) platforms.push('Mobile');
-        if (presence.clientStatus.web) platforms.push('Browser');
+    if (/^(me|self)$/i.test(raw)) {
+      user = message.author;
+    } else if (message.mentions.users.size > 0) {
+      user = message.mentions.users.first();
+    } else {
+      const id = raw.replace(/\D/g, '');
+      if (id) {
+        try { user = await client.users.fetch(id); } catch (_) { /* try a name next */ }
       }
-      const platform = platforms.length > 0 ? platforms.join(', ') : 'None (Offline)';
-
-      let statusContent = `**Status:** ${status}\n**Platform:** ${platform}`;
-
-      const customStatus = presence?.activities.find(a => a.type === 4);
-      if (customStatus) {
-        const emoji = customStatus.emoji ? `${customStatus.emoji} ` : '';
-        const text = customStatus.state || '';
-        if (emoji || text) {
-          statusContent += `\n**Custom Status:** ${emoji}${text}`;
+      if (!user && guild) {
+        const q = raw.replace(/^@/, '').toLowerCase();
+        const cached = guild.members.cache.find((member) =>
+          member.user?.username?.toLowerCase() === q ||
+          member.displayName?.toLowerCase() === q);
+        if (cached) user = cached.user;
+        if (!user) {
+          const found = await guild.members.search({ query: q, limit: 5 }).catch(() => null);
+          if (found?.size) user = found.first().user;
         }
       }
-
-      container.addSectionComponents(
-        new SectionBuilder()
-          .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(statusContent)
-          )
-          .setThumbnailAccessory(
-            new ThumbnailBuilder().setURL(avatarUrl)
-          )
-      );
-
-      const activities = presence?.activities.filter(a => a.type !== 4) || [];
-      if (activities.length > 0) {
-        container.addSeparatorComponents(
-          new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true)
-        );
-
-        const activityTexts = activities.map(activity => {
-          if (activity.type === 0) return `Playing ${activity.name}`;
-          if (activity.type === 1) return `Streaming ${activity.name}`;
-          if (activity.type === 2) return `Listening to ${activity.name}`;
-          if (activity.type === 3) return `Watching ${activity.name}`;
-          if (activity.type === 5) return `Competing in ${activity.name}`;
-          return activity.name;
-        }).join('\n');
-
-        container.addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(`**Activity:**\n${activityTexts}`)
-        );
-      }
-    } else {
-      const avatarUrl = user.displayAvatarURL({ size: 256 });
-      container.addSectionComponents(
-        new SectionBuilder()
-          .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(`**Status:** Offline\n**User ID:** ${user.id}`)
-          )
-          .setThumbnailAccessory(
-            new ThumbnailBuilder().setURL(avatarUrl)
-          )
-      );
     }
 
-    await message.reply({
-      components: [container],
-      flags: MessageFlags.IsComponentsV2
+    if (!user) {
+      return message.reply('Could not find that user. Mention them, use an ID, or use `status bot`.');
+    }
+
+    const member = guild ? await guild.members.fetch(user.id).catch(() => null) : null;
+    return message.reply({
+      components: [statusView.user(client, guild, user, member)],
+      flags: V2,
+      allowedMentions: { parse: [] },
     });
-  }
+  },
 };

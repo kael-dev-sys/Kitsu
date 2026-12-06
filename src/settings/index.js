@@ -64,9 +64,13 @@ module.exports = {
     GENIUS: { API_KEY: env('GENIUS_API_KEY') }, // optional, extra lyrics source
 
     STATUS: {
-        status: env('STATUS', 'online'), // online / idle / dnd / invisible
-        // One fixed custom activity (no streaming, no rotation). Token: {prefix}
+        status: env('STATUS', 'online'), // online / idle / dnd / invisible (used when the schedule is off)
+        // One fixed custom activity (no streaming) when the rotation is off. Token: {prefix}
         text: env('ACTIVITY_TEXT', 'kitsu'),
+        // 24h rotation. JSON array of { start, end, status, note }, or "off".
+        // Example: [{"start":"08:00","end":"18:00","status":"online","note":"{prefix}help"}, …]
+        schedule: env('STATUS_SCHEDULE', ''),
+        timezone: env('STATUS_TIMEZONE', 'UTC'), // IANA name, e.g. Asia/Dhaka
     },
 
     SUPPORT_SERVER: env('SUPPORT_SERVER', 'https://discord.gg/QNKHnnQFPc'),

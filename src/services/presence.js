@@ -1,28 +1,21 @@
 // Developed by Cosmin
-// kitsu — presence: ONE custom activity, set once, never rotated.
-// Edit `STATUS.text` in src/settings/index.js (or the ACTIVITY_TEXT env var). The only token is {prefix}.
-// The mobile icon is not touched here: it comes from services/gateway.js and stays exactly as it was.
+// kitsu — presence: a 24-hour online / idle / dnd rotation with a note per block.
+// The schedule and timezone are configured in .env (STATUS_SCHEDULE,
+// STATUS_TIMEZONE). Set STATUS_SCHEDULE=off to keep one fixed STATUS/ACTIVITY_TEXT.
+// The mobile icon is not touched here: it comes from services/gateway.js.
 
-const { ActivityType } = require('discord.js');
-const config = require('../settings');
+const status = require('./status');
+const tracker = require('./presenceTracker');
 
-const FALLBACK = '{prefix}help ♡ kitsu';
+const FALLBACK = '{prefix}help · kitsu';
 
-const fill = (template) => String(template || FALLBACK).replace(/\{prefix\}/g, config.PREFIX).slice(0, 128);
+const fill = (template) => status.fill(template || FALLBACK);
 
 function startPresence(client) {
-  const cfg = config.STATUS || {};
-  const apply = () => {
-    try {
-      client.user.setPresence({
-        status: cfg.status || 'online',
-        // a custom status is shown as plain text: no "Playing" / "Streaming" prefix
-        activities: [{ type: ActivityType.Custom, name: 'Custom Status', state: fill(cfg.text) }],
-      });
-    } catch (_) { /* gateway not ready, the next ready event sets it again */ }
-  };
-  apply();
-  return null; // nothing to clear: there is no timer
+  const timer = status.start(client);
+  // Give the 24h presence timeline a baseline for everyone already online.
+  tracker.seed(client);
+  return timer;
 }
 
 module.exports = { startPresence, fill };
