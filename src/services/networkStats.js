@@ -31,6 +31,8 @@ function collect(client) {
     let online = 0;
     let streaming = 0;
     let listening = 0;
+    let playing = 0;
+    let watching = 0;
 
     for (const guild of client.guilds.cache.values()) {
         servers++;
@@ -48,6 +50,8 @@ function collect(client) {
             const activities = presence.activities || [];
             if (activities.some((activity) => activity.type === ActivityType.Streaming)) streaming++;
             if (activities.some((activity) => activity.type === ActivityType.Listening)) listening++;
+            if (activities.some((activity) => activity.type === ActivityType.Playing)) playing++;
+            if (activities.some((activity) => activity.type === ActivityType.Watching)) watching++;
         }
     }
 
@@ -59,6 +63,8 @@ function collect(client) {
         online,
         streaming,
         listening,
+        playing,
+        watching,
     };
 
     presenceCache = { at: Date.now(), client, data };

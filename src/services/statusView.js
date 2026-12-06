@@ -88,16 +88,22 @@ async function bot(client, guild = null) {
     ].filter(Boolean).join('\n')));
 
     c.addSeparatorComponents(ui.sep());
+    const activityBits = [
+        line('success', `\`${number(net.online)}\` online`),
+        net.streaming ? line('stats_activity', `\`${number(net.streaming)}\` streaming`) : null,
+        net.listening ? line('music_play', `\`${number(net.listening)}\` listening`) : null,
+        net.playing ? `\`${number(net.playing)}\` playing` : null,
+        net.watching ? `\`${number(net.watching)}\` watching` : null,
+    ].filter(Boolean);
+    const activityLine = activityBits.length > 1
+        ? activityBits.join(' · ')
+        : `${activityBits[0]} · quiet right now, no games, streams or music`;
     c.addTextDisplayComponents(ui.text([
         `**Network**`,
         line('home', `\`${number(net.servers)}\` servers`) + ' · ' +
             line('stats_membership', `\`${number(net.humans)}\` members protected`) +
             (net.bots ? ` · \`${number(net.bots)}\` bot${net.bots === 1 ? '' : 's'}` : ''),
-        [
-            line('success', `\`${number(net.online)}\` online`),
-            line('stats_activity', `\`${number(net.streaming)}\` streaming`),
-            line('music_play', `\`${number(net.listening)}\` listening`),
-        ].join(' · '),
+        activityLine,
         guard.available
             ? line('cat_security', `**Guard:** Antinuke \`${number(guard.antinuke)}/${number(net.servers)}\` · Automod \`${number(guard.automod)}/${number(net.servers)}\``)
             : null,
