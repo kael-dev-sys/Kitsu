@@ -78,7 +78,7 @@ module.exports = {
         };
 
         const guardTarget = (target) => {
-            if (!target) return 'Could not find that member. Use a mention or user ID, and make sure they are in this server.';
+            if (!target) return `Could not find that member (got: ${String(token || '').slice(0, 40)}). Use a mention or user ID, and make sure they are in this server.`;
             if (target.id === guild.ownerId) return "I cannot change the server owner's nickname.";
             if (target.roles.highest.position >= executor.roles.highest.position && executor.id !== guild.ownerId)
                 return 'You cannot change the nickname of someone with an equal or higher role than yours.';
