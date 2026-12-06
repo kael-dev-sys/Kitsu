@@ -48,10 +48,22 @@ function parseDuration(s) {
     return ms > 0 ? ms : null;
 }
 
-function parseUser(guild, token) {
+async function parseUser(guild, token) {
     const m = String(token || '').match(/^<@!?(\d+)>$/) || String(token || '').match(/^(\d{15,22})$/);
-    if (!m) return null;
-    return guild.members.cache.get(m[1]) || null;
+    if (m) {
+        const id = m[1];
+        const cached = guild.members.cache.get(id);
+        if (cached) return cached;
+        try { return await guild.members.fetch(id); } catch (_) {}
+    }
+    const q = String(token || '').replace(/^@/, '').trim().toLowerCase();
+    if (q) {
+        const byCache = guild.members.cache.find(mem =>
+            mem.user?.username?.toLowerCase() === q ||
+            mem.displayName?.toLowerCase() === q);
+        if (byCache) return byCache;
+    }
+    return null;
 }
 
 function parseRoles(guild, tokens) {
@@ -122,7 +134,7 @@ module.exports = {
         const first = String(args[0]).toLowerCase();
 
         // default: role @user roles...
-        const firstMember = parseUser(guild, args[0]);
+        const firstMember = await parseUser(guild, args[0]);
         if (firstMember) {
             const roles = parseRoles(guild, args.slice(1));
             if (!roles.length) return reply(usageCard());
@@ -133,7 +145,7 @@ module.exports = {
             case 'assign':
             case 'add':
             case 'give': {
-                const target = parseUser(guild, args[1]);
+                const target = await parseUser(guild, args[1]);
                 const roles = parseRoles(guild, args.slice(2));
                 if (!target || !roles.length) return reply(usageCard());
                 return doAssign(message, member, target, roles, false);
@@ -141,7 +153,7 @@ module.exports = {
             case 'remove':
             case 'take':
             case 'strip': {
-                const target = parseUser(guild, args[1]);
+                const target = await parseUser(guild, args[1]);
                 const roles = parseRoles(guild, args.slice(2));
                 if (!target || !roles.length) return reply(usageCard());
                 return doAssign(message, member, target, roles, true);
@@ -250,7 +262,7 @@ module.exports = {
                 return roleicon.execute(message, args.slice(1));
             }
             case 'history': {
-                const target = parseUser(guild, args[1]);
+                const target = await parseUser(guild, args[1]);
                 if (!target) return reply(usageCard());
                 const page = Math.max(1, Number(args[2]) || 1);
                 const arr = HISTORY.get(histKey(guild.id, target.id)) || [];
@@ -301,7 +313,7 @@ module.exports = {
             case 'temp': {
                 const sub = (args[1] || '').toLowerCase();
                 if (sub === 'assign' || sub === 'add' || sub === 'give') {
-                    const target = parseUser(guild, args[2]);
+                    const target = await parseUser(guild, args[2]);
                     const role = rt.findRole(guild, args[3]);
                     const dur = parseDuration(args[4]);
                     const reason = args.slice(5).join(' ') || `temp role by ${author.tag}`;
@@ -322,7 +334,7 @@ module.exports = {
                     return rt.ok(message, `**Temp role assigned** ${role} to ${target} for ${args[4]}.`);
                 }
                 if (sub === 'extend') {
-                    const target = parseUser(guild, args[2]);
+                    const target = await parseUser(guild, args[2]);
                     const role = rt.findRole(guild, args[3]);
                     const dur = parseDuration(args[4]);
                     if (!target || !role || !dur) return reply(usageCard());
