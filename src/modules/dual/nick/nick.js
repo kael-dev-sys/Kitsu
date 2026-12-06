@@ -60,7 +60,7 @@ module.exports = {
                 const id = m[1];
                 const cached = guild.members.cache.get(id);
                 if (cached) return cached;
-                try { return await guild.members.fetch(id); } catch (_) {}
+                try { return await guild.members.fetch(id); } catch (e) { console.error('[nick] fetch failed:', id, e?.message || e); }
             }
             const q = String(token || '').replace(/^@/, '').trim().toLowerCase();
             if (q) {
@@ -78,7 +78,7 @@ module.exports = {
         };
 
         const guardTarget = (target) => {
-            if (!target) return 'Could not find that member in this server.';
+            if (!target) return 'Could not find that member. Use a mention or user ID, and make sure they are in this server.';
             if (target.id === guild.ownerId) return "I cannot change the server owner's nickname.";
             if (target.roles.highest.position >= executor.roles.highest.position && executor.id !== guild.ownerId)
                 return 'You cannot change the nickname of someone with an equal or higher role than yours.';
