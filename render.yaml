@@ -1,0 +1,34 @@
+# Render blueprint for Kitsu.
+# Create the service with "New + → Blueprint" and point it at this repo, or
+# copy these settings into an existing service in the dashboard.
+services:
+  - type: web
+    name: kitsu
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Secrets: leave unset here, fill them in Dashboard → Environment.
+      - key: BOT_TOKEN
+        sync: false
+      - key: CLIENT_ID
+        sync: false
+      - key: OWNER_ID
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LAVALINK_HOSTS
+        sync: false
+      - key: LAVALINK_PORTS
+        sync: false
+      - key: LAVALINK_PASSWORDS
+        sync: false
+      - key: LAVALINK_SECURES
+        sync: false

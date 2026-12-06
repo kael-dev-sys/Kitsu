@@ -15,8 +15,10 @@ const { applyMobileIdentify, wsOptions } = require('./services/gateway');
 const { startPresence } = require('./services/presence');
 const branding = require('./services/branding');
 const i18n = require('./localization');
+const health = require('./services/healthServer');
 
 printHeader();
+health.start();   // PaaS health check (Render, Railway…). No-op unless PORT is set.
 
 const _emitWarning = process.emitWarning;
 process.emitWarning = (warning, ...args) => {
@@ -259,6 +261,8 @@ process.on('uncaughtException', (error) => {
 
   client.once('clientReady', async () => {
     printSuccess(`Authentication successful → ${colors.PURPLE}${client.user.tag}${colors.RESET}`);
+
+    health.markReady(client);
 
     botLogger.init(client);
 
