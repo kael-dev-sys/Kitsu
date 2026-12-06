@@ -6,15 +6,27 @@ const ui = require('./ui');
 const status = require('./status');
 const tracker = require('./presenceTracker');
 const netStats = require('./networkStats');
+const emojis = require('./emojiMap');
 
 const number = (value) => (Number(value) || 0).toLocaleString('en-US');
 
+const ICON = {
+    online: 'success',
+    idle: 'timer',
+    dnd: 'error',
+    offline: 'info',
+    invisible: 'info',
+};
+
+const statusIcon = (value) => emojis[ICON[value] || 'info'] || '';
+const line = (key, text) => (emojis[key] ? `${emojis[key]} ${text}` : text);
+
 const META = {
-    online: { emoji: '🟢', label: 'Online' },
-    idle: { emoji: '🌙', label: 'Idle' },
-    dnd: { emoji: '⛔', label: 'Do Not Disturb' },
-    offline: { emoji: '⚫', label: 'Offline' },
-    invisible: { emoji: '⚫', label: 'Invisible' },
+    online: { mark: 'O', label: 'Online' },
+    idle: { mark: 'I', label: 'Idle' },
+    dnd: { mark: 'D', label: 'Do Not Disturb' },
+    offline: { mark: '-', label: 'Offline' },
+    invisible: { mark: '-', label: 'Invisible' },
 };
 
 const clock = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
@@ -59,9 +71,10 @@ async function bot(client, guild = null) {
     const here = guild ? await netStats.guardFor(guild.id) : null;
 
     const c = ui.box('base');
+    const heading = [statusIcon(block.status), `**${now.label}**`].filter(Boolean).join(' ');
     c.addSectionComponents(
         ui.section(
-            `### ${client.user.username} · status\n${now.emoji} **${now.label}**` +
+            `### ${client.user.username} · status\n${heading}` +
             (block.note ? `\n${block.note}` : ''),
             avatar
         )
@@ -71,20 +84,25 @@ async function bot(client, guild = null) {
     c.addTextDisplayComponents(ui.text([
         `**Uptime:** \`${duration(client.uptime)}\``,
         `**Ping:** \`${client.ws.ping >= 0 ? `${client.ws.ping} ms` : '—'}\``,
-        next ? `**Next switch:** ${meta(next.block.status).label} in \`${until(next.at)}\` (${clock(next.block.start)})` : null,
+        next ? line('timer', `**Next switch:** ${meta(next.block.status).label} in \`${until(next.at)}\` (${clock(next.block.start)})`) : null,
     ].filter(Boolean).join('\n')));
 
     c.addSeparatorComponents(ui.sep());
     c.addTextDisplayComponents(ui.text([
         `**Network**`,
-        `\`${number(net.servers)}\` servers · \`${number(net.humans)}\` members protected` +
+        line('home', `\`${number(net.servers)}\` servers`) + ' · ' +
+            line('stats_membership', `\`${number(net.humans)}\` members protected`) +
             (net.bots ? ` · \`${number(net.bots)}\` bot${net.bots === 1 ? '' : 's'}` : ''),
-        `\`${number(net.online)}\` online · \`${number(net.streaming)}\` streaming · \`${number(net.listening)}\` listening`,
+        [
+            line('success', `\`${number(net.online)}\` online`),
+            line('stats_activity', `\`${number(net.streaming)}\` streaming`),
+            line('music_play', `\`${number(net.listening)}\` listening`),
+        ].join(' · '),
         guard.available
-            ? `**Guard:** 🛡️ Antinuke \`${number(guard.antinuke)}/${number(net.servers)}\` · Automod \`${number(guard.automod)}/${number(net.servers)}\``
+            ? line('cat_security', `**Guard:** Antinuke \`${number(guard.antinuke)}/${number(net.servers)}\` · Automod \`${number(guard.automod)}/${number(net.servers)}\``)
             : null,
         here?.available
-            ? `**This server:** ${here.antinuke ? '🛡️ Antinuke on' : 'Antinuke off'} · ${here.automod ? 'Automod on' : 'Automod off'}`
+            ? `**This server:** ${here.antinuke ? 'Antinuke on' : 'Antinuke off'} · ${here.automod ? 'Automod on' : 'Automod off'}`
             : null,
     ].filter(Boolean).join('\n')));
 
@@ -93,13 +111,13 @@ async function bot(client, guild = null) {
             const active = blockItem.start === block.start && blockItem.end === block.end;
             const itemMeta = meta(blockItem.status);
             const note = status.fill(blockItem.note, blockItem);
-            return `${active ? '▸' : '•'} ${itemMeta.emoji} **${itemMeta.label}** · \`${clock(blockItem.start)}–${clock(blockItem.end)}\`${note ? ` · ${note}` : ''}`;
+            return `${active ? '>' : '-'} **${itemMeta.label}** · \`${clock(blockItem.start)}–${clock(blockItem.end)}\`${note ? ` · ${note}` : ''}`;
         }).join('\n');
 
-        const planBar = status.scheduleTimeline().map((value) => meta(value).emoji).join('');
+        const planBar = status.scheduleTimeline().map((value) => meta(value).mark).join('');
         c.addSeparatorComponents(ui.sep());
         c.addTextDisplayComponents(ui.text(
-            `**24h schedule** · ${status.timezone}\n${lines}\n\n${planBar}\n${ui.sub('🟢 online · 🌙 idle · ⛔ dnd')}`
+            `**24h schedule** · ${status.timezone}\n${lines}\n\n${planBar}\n${ui.sub('O online · I idle · D dnd')}`
         ));
     }
 
@@ -142,9 +160,10 @@ async function user(client, guild, user, member) {
     if (guild && member) tracker.record(guild.id, user.id, statusNow);
 
     const c = ui.box('base');
+    const heading = [statusIcon(statusNow), `**${now.label}**`].filter(Boolean).join(' ');
     c.addSectionComponents(
         ui.section(
-            `### ${user.displayName} · status\n${now.emoji} **${now.label}**` +
+            `### ${user.displayName} · status\n${heading}` +
             (note ? `\n${note}` : ''),
             avatar
         )

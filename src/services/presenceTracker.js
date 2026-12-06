@@ -15,11 +15,11 @@ const store = new Map(); // "guildId:userId" → { at: [{ at, status }] }
 
 const keyOf = (guildId, userId) => `${guildId}:${userId}`;
 
-const EMOJI = { online: '🟢', idle: '🌙', dnd: '⛔', offline: '⚫' };
+const MARK = { online: 'O', idle: 'I', dnd: 'D', offline: '-' };
 const LABEL = { online: 'Online', idle: 'Idle', dnd: 'DND', offline: 'Offline' };
 const ORDER = ['online', 'idle', 'dnd', 'offline'];
 
-const normal = (status) => (Object.prototype.hasOwnProperty.call(EMOJI, status) ? status : 'offline');
+const normal = (status) => (Object.prototype.hasOwnProperty.call(MARK, status) ? status : 'offline');
 
 function trim(entry, now = Date.now()) {
     const cut = now - DAY;
@@ -81,7 +81,7 @@ function timeline(guildId, userId, now = Date.now()) {
     }
 
     const known = cells.filter(Boolean).length;
-    const bar = cells.map((status) => (status ? EMOJI[status] : '⬜')).join('');
+    const bar = cells.map((status) => (status ? MARK[status] : '?')).join('');
     const summary = ORDER
         .filter((status) => counts[status])
         .map((status) => `${counts[status]}h ${LABEL[status]}`)
@@ -111,4 +111,4 @@ function prune() {
 const timer = setInterval(prune, PRUNE_MS);
 timer.unref?.();
 
-module.exports = { record, history, timeline, seed, prune, EMOJI, LABEL, MAX_EVENTS, MAX_USERS };
+module.exports = { record, history, timeline, seed, prune, MARK, LABEL, MAX_EVENTS, MAX_USERS };
