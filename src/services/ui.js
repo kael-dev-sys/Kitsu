@@ -127,24 +127,8 @@ const soft = (m) => (typeof m === 'string' ? m.replace(/^([A-Z])(?=[a-z'’]{1,}
  * One-line status reply. kind: success | warning | error | base
  *   notice('success', 'Saved')  →  green card, "✔ Saved"
  */
-const CUTE = {
-  success: ['♡', '✧', '(˶ᵔ ᵕ ᵔ˶)', '~', '₊˚⊹ ♡', '⋆˚✿'],
-  warning: ['~', '(• - •)', '(｡•́︿•̀｡)', '૮₍ ´• ˕ •` ₎ა'],
-  error:   ['(╥﹏╥)', '~', '(｡•́︿•̀｡)', '૮₍ ˃ ⤙ ˂ ₎ა'],
-  base:    ['~', '♡', '✧'],
-};
-/** A small text-symbol touch at the end of short one-line replies (stable for the same message, never on code or long text). */
-function cute(kind, message) {
-  if (typeof message !== 'string' || message.length > 140 || /[\n`]|<a?:|[~♡✧⋆˚]\s*$|[)ა]\s*$|[?]\s*$/.test(message)) return message;
-  const set = CUTE[kind] ?? CUTE.base;
-  let h = 0; for (const ch of message) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  if (h % 3 === 0) return message;           // about a third stay plain, so it is not everywhere
-  const tail = set[h % set.length];
-  return `${message.replace(/[.!]$/, '')}${/^[~♡✧(₊⋆૮]/.test(tail) && tail !== '~' ? ' ' : ''}${tail}`;
-}
-
 function notice(kind, message, { footer } = {}) {
-  message = cute(kind, soft(message));
+  message = soft(message);
   const icon = ICON[kind] ?? '';
   const c = box(kind).addTextDisplayComponents(text(`${icon ? icon + ' ' : ''}${message}`));
   if (footer) c.addTextDisplayComponents(text(sub(footer)));
