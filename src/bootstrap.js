@@ -263,6 +263,7 @@ process.on('uncaughtException', (error) => {
     printSuccess(`Authentication successful → ${colors.PURPLE}${client.user.tag}${colors.RESET}`);
 
     health.markReady(client);
+    require('./services/watchdog').start(client); // restarts the process if the gateway dies later
 
     botLogger.init(client);
 
